@@ -218,9 +218,19 @@ export function safeReturn(value: string | null, fallback = '/learning') {
   }
 }
 export function safeVideo(value: string | null | undefined) {
+  if (
+    !value ||
+    /[\s\\<>]/.test(value) ||
+    Array.from(value).some((character) => character.charCodeAt(0) < 32)
+  )
+    return null;
   try {
-    const url = new URL(value ?? '');
-    return ['http:', 'https:'].includes(url.protocol) ? url.href : null;
+    const url = new URL(value);
+    return ['http:', 'https:'].includes(url.protocol) &&
+      !url.username &&
+      !url.password
+      ? url.href
+      : null;
   } catch {
     return null;
   }

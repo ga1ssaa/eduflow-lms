@@ -397,6 +397,7 @@ export function LessonPage() {
               </div>
               <h2>{lesson.data.title}</h2>
               <LessonVideo
+                key={lesson.data.id}
                 url={lesson.data.video_url}
                 title={lesson.data.title}
               />

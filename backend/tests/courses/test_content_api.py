@@ -123,6 +123,33 @@ def test_child_validation_and_forbidden_parent_position_fields(author):
     )
 
 
+def test_authoring_accepts_canonical_youtube_watch_urls_and_rejects_embed_input(author):
+    course = author.course()
+    module = author.module(course["id"])
+    watch = "https://www.youtube.com/watch?v=-0uVBtXCZ_s"
+    created = author.request(
+        "POST",
+        f"modules/{module['id']}/lessons",
+        json={"title": "SQL", "video_url": watch},
+    )
+    assert created.status_code == 201
+    assert created.json()["video_url"] == watch
+    path = f"lessons/{created.json()['id']}"
+    for invalid in (
+        watch + "&autoplay=1",
+        watch + "#t=30",
+        "http://www.youtube.com/watch?v=-0uVBtXCZ_s",
+        "https://www.youtube.com/watch?v=too-short",
+        "https://www.youtube-nocookie.com/embed/-0uVBtXCZ_s",
+        "https://www.youtube%2ecom/embed/-0uVBtXCZ_s",
+        "https://user:password@example.test/video.mp4",
+        '<iframe src="https://example.test"></iframe>',
+    ):
+        assert author.request("PATCH", path, json={"video_url": invalid}).status_code == 422
+    persisted = author.request("GET", f"courses/{course['id']}").json()
+    assert persisted["modules"][0]["lessons"][0]["video_url"] == watch
+
+
 def test_concurrent_module_appends_have_distinct_ordered_positions(author, course_client, actors):
     course = author.course()
     barrier = Barrier(2)

@@ -4,6 +4,132 @@
       "course_slug": "demo-python-fundamentals",
       "module_position": 1,
       "lesson_position": 1,
+      "title": "PY4E - Introduction (Chapter 2 Part 1)",
+      "youtube_id": "yf95LLCbmLs",
+      "source_url": "https://www.youtube.com/watch?v=yf95LLCbmLs",
+      "author": "Charles Severance"
+    },
+    {
+      "course_slug": "demo-git-github-workflow",
+      "module_position": 1,
+      "lesson_position": 2,
+      "title": "Staging & Committing Changes [Learn Git Video Course]",
+      "youtube_id": "7exFDGHgQcw",
+      "source_url": "https://www.youtube.com/watch?v=7exFDGHgQcw",
+      "author": "Tower",
+      "note": "Watch how staging one file leaves an unrelated edit out of the commit."
+    },
+    {
+      "course_slug": "demo-web-development-foundations",
+      "module_position": 1,
+      "lesson_position": 1,
+      "title": "Semantic HTML Tags | HTML5 Semantic Elements Tutorial",
+      "youtube_id": "kX3TfdUqpuU",
+      "source_url": "https://www.youtube.com/watch?v=kX3TfdUqpuU",
+      "author": "Dave Gray"
+    },
+    {
+      "course_slug": "demo-modern-react-development",
+      "module_position": 1,
+      "lesson_position": 2,
+      "title": "Learn how to use Props in React in 19 minutes (for beginners)",
+      "youtube_id": "kHJSNFU7H4U",
+      "source_url": "https://www.youtube.com/watch?v=kHJSNFU7H4U",
+      "author": "Sonny Sangha",
+      "note": "Passing props to a child component begins at 14:14."
+    },
+    {
+      "course_slug": "demo-ui-ux-design-essentials",
+      "module_position": 3,
+      "lesson_position": 2,
+      "title": "A crash course on remote, moderated usability testing",
+      "youtube_id": "5MvpxvN9vLU",
+      "source_url": "https://www.youtube.com/watch?v=5MvpxvN9vLU",
+      "author": "Sarah O'Donnell (recording by FOSDEM)"
+    },
+    {
+      "course_slug": "demo-sql-postgresql",
+      "module_position": 1,
+      "lesson_position": 2,
+      "title": "Day 2 | SELECT & WHERE | 30 Day SQL Challenge",
+      "youtube_id": "-0uVBtXCZ_s",
+      "source_url": "https://www.youtube.com/watch?v=-0uVBtXCZ_s",
+      "author": "Stephen David Williams",
+      "note": "The SELECT walkthrough starts at 0:06 and filtering PostgreSQL rows starts at 7:40."
+    },
+    {
+      "course_slug": "demo-fastapi-backend-development",
+      "module_position": 1,
+      "lesson_position": 1,
+      "title": "Python FastAPI Tutorial: Build a REST API in 15 Minutes",
+      "youtube_id": "iWS9ogMPOI0",
+      "source_url": "https://www.youtube.com/watch?v=iWS9ogMPOI0",
+      "author": "pixegami",
+      "note": "The GET and POST route walkthrough starts at 2:22."
+    },
+    {
+      "course_slug": "demo-javascript-essentials",
+      "module_position": 2,
+      "lesson_position": 3,
+      "title": "Event Listeners in JavaScript | JavaScript Events Tutorial",
+      "youtube_id": "UVRDq-wnfgk",
+      "source_url": "https://www.youtube.com/watch?v=UVRDq-wnfgk",
+      "author": "Dave Gray",
+      "note": "The addEventListener walkthrough starts at 3:30."
+    },
+    {
+      "course_slug": "demo-git-github-workflow",
+      "module_position": 1,
+      "lesson_position": 1,
+      "title": "Git in Action: Staging and Committing Files with a Real Example",
+      "youtube_id": "9HbQj3kgpHM",
+      "source_url": "https://www.youtube.com/watch?v=9HbQj3kgpHM",
+      "author": "AltCampus",
+      "note": "See git status at 2:21, untracked files at 3:07, and git diff at 6:13."
+    },
+    {
+      "course_slug": "demo-modern-react-development",
+      "module_position": 1,
+      "lesson_position": 1,
+      "title": "React JS Tutorial - #2 - Components & JSX",
+      "youtube_id": "TyZQORWcquU",
+      "source_url": "https://www.youtube.com/watch?v=TyZQORWcquU",
+      "author": "Austin Davis",
+      "note": "The practical component and JSX walkthrough starts at 4:26."
+    },
+    {
+      "course_slug": "demo-ui-ux-design-essentials",
+      "module_position": 1,
+      "lesson_position": 1,
+      "title": "User Need Statements in Design Thinking",
+      "youtube_id": "kT0ZqwdPYRM",
+      "source_url": "https://www.youtube.com/watch?v=kT0ZqwdPYRM",
+      "author": "Sarah Gibbons (Nielsen Norman Group)"
+    },
+    {
+      "course_slug": "demo-sql-postgresql",
+      "module_position": 1,
+      "lesson_position": 1,
+      "title": "PostgreSQL Tables, Data Types & Constraints | Beginner Course #3",
+      "youtube_id": "X-OlVlOG5i4",
+      "source_url": "https://www.youtube.com/watch?v=X-OlVlOG5i4",
+      "author": "The Coding Camp"
+    },
+    {
+      "course_slug": "demo-javascript-essentials",
+      "module_position": 1,
+      "lesson_position": 1,
+      "title": "JavaScript Variables and Datatypes in 6 Minutes",
+      "youtube_id": "7qpE9rjfDXo",
+      "source_url": "https://www.youtube.com/watch?v=7qpE9rjfDXo",
+      "author": "Learndev"
+    }
+  ],
+  "previous_videos": [
+    {
+      "course_slug": "demo-python-fundamentals",
+      "module_position": 1,
+      "lesson_position": 1,
       "title": "Lecture 1.3 Python as a Language",
       "video_url": "https://upload.wikimedia.org/wikipedia/commons/6/6f/Pythonlectureseverance1.3.webm",
       "source_url": "https://commons.wikimedia.org/wiki/File:Pythonlectureseverance1.3.webm",
@@ -33,6 +159,76 @@
       "author": "W3C",
       "license": "CC BY 3.0",
       "license_url": "https://creativecommons.org/licenses/by/3.0/"
+    },
+    {
+      "course_slug": "demo-modern-react-development",
+      "module_position": 1,
+      "lesson_position": 2,
+      "title": "Managing customization in UI library",
+      "video_url": "https://video.fosdem.org/2023/UB5.230/customization_ui.webm",
+      "source_url": "https://archive.fosdem.org/2023/schedule/event/customization_ui/",
+      "author": "Alexandre Fauquette (recording by FOSDEM)",
+      "license": "CC BY 2.0 Belgium",
+      "license_url": "https://creativecommons.org/licenses/by/2.0/be/",
+      "note": "This conference talk extends the lesson with examples of passing props to customize React components in MUI."
+    },
+    {
+      "course_slug": "demo-sql-postgresql",
+      "module_position": 1,
+      "lesson_position": 2,
+      "title": "MEC - MySQL search lastname and book title",
+      "video_url": "https://upload.wikimedia.org/wikipedia/commons/transcoded/4/4f/MEC_-_MySQL_search_lastname_and_book_title.webm/MEC_-_MySQL_search_lastname_and_book_title.webm.480p.vp9.webm",
+      "source_url": "https://commons.wikimedia.org/wiki/File:MEC_-_MySQL_search_lastname_and_book_title.webm",
+      "author": "Sescott10",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "note": "The demonstration uses MySQL. Use the lesson text for PostgreSQL syntax and tooling."
+    },
+    {
+      "course_slug": "demo-fastapi-backend-development",
+      "module_position": 1,
+      "lesson_position": 1,
+      "title": "Handling a Post Request on a Web Server",
+      "video_url": "https://upload.wikimedia.org/wikipedia/commons/transcoded/1/15/Handling_a_Post_Request_on_a_Web_Server.webm/Handling_a_Post_Request_on_a_Web_Server.webm.480p.vp9.webm",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Handling_a_Post_Request_on_a_Web_Server.webm",
+      "author": "Rob-nowman",
+      "license": "CC BY-SA 3.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/3.0/",
+      "note": "The Java servlet example illustrates HTTP POST request handling. The lesson text shows the FastAPI implementation."
+    },
+    {
+      "course_slug": "demo-javascript-essentials",
+      "module_position": 2,
+      "lesson_position": 3,
+      "title": "Using Client side Java script to support Users filling out a web form",
+      "video_url": "https://upload.wikimedia.org/wikipedia/commons/transcoded/6/60/Using_Client_side_Java_script_to_support_Users_filling_out_a_web_form.webm/Using_Client_side_Java_script_to_support_Users_filling_out_a_web_form.webm.480p.vp9.webm",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Using_Client_side_Java_script_to_support_Users_filling_out_a_web_form.webm",
+      "author": "Rob-nowman",
+      "license": "CC BY-SA 3.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/3.0/",
+      "note": "This older form interaction example illustrates browser events. The lesson text uses modern event listener syntax."
+    },
+    {
+      "course_slug": "demo-git-github-workflow",
+      "module_position": 1,
+      "lesson_position": 2,
+      "title": "Git Foundations - Commit",
+      "video_url": "https://upload.wikimedia.org/wikipedia/commons/transcoded/0/07/Git_Foundations_-_Commit.webm/Git_Foundations_-_Commit.webm.480p.vp9.webm",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Git_Foundations_-_Commit.webm",
+      "author": "GitHub",
+      "license": "CC BY 3.0",
+      "license_url": "https://creativecommons.org/licenses/by/3.0/"
+    },
+    {
+      "course_slug": "demo-ui-ux-design-essentials",
+      "module_position": 3,
+      "lesson_position": 2,
+      "title": "A crash course on remote, moderated usability testing",
+      "video_url": "https://video.fosdem.org/2018/K.4.201/osd_crash_course_on_remote_usability_testing.webm",
+      "source_url": "https://archive.fosdem.org/2018/schedule/event/osd_crash_course_on_remote_usability_testing/",
+      "author": "Sarah O'Donnell (recording by FOSDEM)",
+      "license": "CC BY 2.0 Belgium",
+      "license_url": "https://creativecommons.org/licenses/by/2.0/be/"
     }
   ]
 }

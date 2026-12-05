@@ -184,7 +184,7 @@ The database starts without accounts or courses. Register a student through the 
 
 ## Demo Content
 
-The original manifest contains **8 courses, 21 modules and 63 lessons** with explanations, examples and exercises. It uses deterministic identities and does not create accounts or run at startup. These courses supplement the catalog; they are not a product limit.
+The original manifest contains **8 courses, 21 modules and 63 lessons** with explanations, examples and exercises. It uses deterministic identities and does not create accounts or run at startup. The optional local v1.1 video manifest provides **13 recordings** through official YouTube embeds, including the first lesson of every demo course.
 
 Three supplementary **CC BY 3.0** videos with plaintext attribution are confirmed attached to the production demo lessons:
 

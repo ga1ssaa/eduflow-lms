@@ -152,7 +152,7 @@ docker compose exec backend python -m app.seed_demo_courses --instructor-id "<AC
 docker compose exec backend python -m app.seed_demo_courses --instructor-id "<ACTIVE_INSTRUCTOR_UUID>" --apply
 ```
 
-The optional [video attachment procedure](demo-videos.md) adds three reviewed CC BY 3.0 videos and attribution to selected original lessons. Production attachment is confirmed for **Names and Values**, **Focused Commits** and **Semantic HTML**; current external playback availability requires separate verification. Once attached, the original seed/importer intentionally reports a fingerprint conflict; verify using the attachment CLI, never reset lessons to make the original seed pass.
+The optional v1.1 video attachment procedure adds 13 supplementary recordings with attribution and covers the first lesson of all eight demo courses. The privacy-enhanced YouTube players load with the lesson and stay paused until learners start playback. Use the attachment CLI to dry-run, apply, or verify upgrades from earlier inventories after checking the local database host, port, and name. The base seed expects its original text fingerprint. [Demo videos and local setup](demo-videos.md)
 
 ## Course management
 

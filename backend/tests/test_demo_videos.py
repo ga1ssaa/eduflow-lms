@@ -17,7 +17,9 @@ from test_maintenance_postgres import preserved_baseline, snapshot
 
 from app import attach_demo_videos as videos
 from app import seed_demo_courses as seed
+from app.auth.models import User
 from app.courses.models import Course, Lesson, Module
+from app.learning.models import Enrollment, LessonProgress
 
 
 @pytest.fixture
@@ -85,11 +87,24 @@ def units_never_connect(request, monkeypatch):
             monkeypatch.delenv(key)
 
 
-def test_real_sidecar_has_three_verified_targets_and_original_manifest_unchanged():
+def test_real_sidecar_covers_every_first_lesson_and_preserves_original_manifest():
     approved = videos.load_manifest()
-    assert len(approved.videos) == 3
-    assert all(v.license == "CC BY 3.0" for v in approved.videos)
-    assert "2012" in approved.videos[0].note
+    assert len(approved.videos) == 13
+    assert {v.course_slug for v in approved.videos if v.target[1:] == (1, 1)} == set(
+        seed.EXPECTED_COURSES
+    )
+    assert len({v.stored_url for v in approved.videos}) == 13
+    assert {v.course_slug: v.youtube_id for v in approved.videos[:8] if v.youtube_id} == {
+        "demo-python-fundamentals": "yf95LLCbmLs",
+        "demo-web-development-foundations": "kX3TfdUqpuU",
+        "demo-modern-react-development": "kHJSNFU7H4U",
+        "demo-sql-postgresql": "-0uVBtXCZ_s",
+        "demo-fastapi-backend-development": "iWS9ogMPOI0",
+        "demo-javascript-essentials": "UVRDq-wnfgk",
+        "demo-git-github-workflow": "7exFDGHgQcw",
+        "demo-ui-ux-design-essentials": "5MvpxvN9vLU",
+    }
+    assert all(v.youtube_id for v in approved.videos)
     original = seed.load_manifest()
     assert len(original.courses) == 8
     assert sum(len(c.modules) for c in original.courses) == 21
@@ -104,7 +119,17 @@ def test_real_sidecar_has_three_verified_targets_and_original_manifest_unchanged
 
 @pytest.mark.parametrize(
     "change",
-    ["count", "duplicate", "http", "credentials", "not-direct", "missing-license", "newline"],
+    [
+        "count",
+        "duplicate",
+        "http",
+        "credentials",
+        "not-direct",
+        "unapproved-host",
+        "query",
+        "missing-license",
+        "newline",
+    ],
 )
 def test_invalid_sidecar_refused(manifest, change):
     data = manifest.model_dump()
@@ -117,13 +142,36 @@ def test_invalid_sidecar_refused(manifest, change):
     elif change == "credentials":
         data["videos"][0]["source_url"] = "https://private@example.test/source"
     elif change == "not-direct":
-        data["videos"][0]["video_url"] = "https://example.test/watch"
+        data["videos"][0]["video_url"] = "https://video.fosdem.org/watch"
+    elif change == "unapproved-host":
+        data["videos"][0]["video_url"] = "https://video.fosdem.org.example.test/lesson.webm"
+    elif change == "query":
+        data["videos"][0]["video_url"] = "https://video.fosdem.org/lesson.webm?redirect=elsewhere"
     elif change == "missing-license":
         del data["videos"][0]["license_url"]
     else:
         data["videos"][0]["author"] = "Injected\ntext"
     with pytest.raises(ValidationError):
         videos.VideoManifest.model_validate(data)
+
+
+@pytest.mark.parametrize(
+    "fields",
+    [
+        {"youtube_id": "too-short"},
+        {"youtube_id": "a/../bc-xyz"},
+        {"youtube_id": "yf95LLCbmLs\n"},
+        {"source_url": "https://www.youtube.com/watch?v=yf95LLCbmLs&autoplay=1"},
+        {"source_url": "https://www.youtube.com/watch?v=kX3TfdUqpuU"},
+        {"source_url": "https://www.youtube.com.evil.test/watch?v=yf95LLCbmLs"},
+        {"video_url": "https://www.youtube-nocookie.com/embed/yf95LLCbmLs"},
+        {"license": "CC BY 3.0"},
+    ],
+)
+def test_manifest_rejects_malformed_youtube_ids_and_mixed_permissions(fields):
+    data = videos.load_manifest().videos[0].model_dump()
+    with pytest.raises(ValidationError):
+        videos.VideoAttachment.model_validate({**data, **fields})
 
 
 def test_dryrun_unchanged_apply_repeat_exact_attribution_and_locks(memory, manifest):
@@ -270,18 +318,103 @@ def _invoke(database, *, apply=False):
 
 
 @pytest.mark.integration
-def test_postgres_attachment_exact_three_repeat_and_preserved_learning(video_database):
+@pytest.mark.parametrize(
+    ("prior", "skipped"), [("fresh", 0), ("original", 0), ("early", 0), ("corrected", 6)]
+)
+def test_postgres_attachment_exact_thirteen_repeat_and_preserved_learning(
+    video_database, prior, skipped, capsys
+):
     database = video_database
-    before = snapshot(database.engine)
-    assert _invoke(database, apply=True) == 0
+    manifest = videos.load_manifest()
+    original = {course.slug: course for course in seed.load_manifest().courses}
     with Session(database.engine) as db:
-        courses = list(db.scalars(select(Course).where(Course.slug.like("demo-%"))))
-        lessons = list(
-            db.scalars(select(Lesson).join(Module).join(Course).where(Course.slug.like("demo-%")))
+        if prior != "fresh":
+            if prior == "original":
+                legacy_entries = manifest.previous_videos[:3]
+            else:
+                prior_entries = (
+                    manifest.previous_videos[:-2] + manifest.previous_videos[-1:]
+                    if prior == "early"
+                    else manifest.previous_videos[-2:]
+                )
+                by_target = {video.target: video for video in prior_entries}
+                legacy_entries = [
+                    by_target.get(video.target, video) for video in manifest.videos[:8]
+                ]
+            legacy = videos.VideoManifest(videos=legacy_entries)
+            assert videos.attach_videos(db, legacy, database.owner, apply=True) == (
+                len(legacy_entries),
+                0,
+            )
+        target = manifest.videos[0]
+        course_id, lesson_id = db.execute(
+            select(Course.id, Lesson.id)
+            .join(Module, Module.course_id == Course.id)
+            .join(Lesson, Lesson.module_id == Module.id)
+            .where(
+                Course.slug == target.course_slug,
+                Module.position == target.module_position,
+                Lesson.position == target.lesson_position,
+            )
+        ).one()
+        student_id = db.scalar(select(User.id).where(User.role == "student"))
+        enrollment = Enrollment(student_id=student_id, course_id=course_id)
+        db.add(enrollment)
+        db.flush()
+        db.add(LessonProgress(enrollment_id=enrollment.id, lesson_id=lesson_id))
+        unrelated = db.scalar(
+            select(Module).join(Course).where(Course.slug == "existing-curriculum")
         )
-        assert len(courses) == 8 and len(lessons) == 63
-        assert sum(lesson.video_url is not None for lesson in lessons) == 3
-        assert sum("Video attribution:" in lesson.content for lesson in lessons) == 3
+        manual_url = "https://example.test/hand-picked-video.mp4"
+        db.add(
+            Lesson(
+                module_id=unrelated.id,
+                position=2,
+                title="Manual video",
+                content="Manual text",
+                video_url=manual_url,
+            )
+        )
+        db.commit()
+        before_ids = set(db.scalars(select(Lesson.id)))
+    before = snapshot(database.engine)
+    assert _invoke(database) == 0 and snapshot(database.engine) == before
+    assert f"would_attach={13 - skipped}, skipped={skipped}" in capsys.readouterr().out
+    assert _invoke(database, apply=True) == 0
+    assert f"attached={13 - skipped}, skipped={skipped}" in capsys.readouterr().out
+    with Session(database.engine) as db:
+        assert set(db.scalars(select(Lesson.id))) == before_ids
+        manual = db.scalar(select(Lesson).where(Lesson.video_url == manual_url))
+        assert manual.content == "Manual text"
+        lessons = db.execute(
+            select(Course.slug, Module.position, Lesson)
+            .join(Module, Module.course_id == Course.id)
+            .join(Lesson, Lesson.module_id == Module.id)
+            .where(Course.slug.like("demo-%"))
+        ).all()
+        expected = {
+            (v.course_slug, v.module_position, v.lesson_position): v for v in manifest.videos
+        }
+        assert len(lessons) == 63
+        assert sum(lesson.video_url is not None for _, _, lesson in lessons) == 13
+        assert {
+            slug
+            for slug, position, lesson in lessons
+            if position == lesson.position == 1 and lesson.video_url
+        } == set(original)
+        for slug, position, lesson in lessons:
+            base = original[slug].modules[position - 1].lessons[lesson.position - 1]
+            video = expected.get((slug, position, lesson.position))
+            assert lesson.title == base.title
+            if video:
+                assert lesson.video_url == video.stored_url
+                assert lesson.content == videos.attributed_content(base.content, video)
+                assert lesson.content.count("Video attribution:") == 1
+                if video.youtube_id:
+                    assert "Official YouTube player" in lesson.content
+                    assert "License:" not in lesson.content
+            else:
+                assert lesson.video_url is None and lesson.content == base.content
     after = snapshot(database.engine)
     assert all(
         after[t] == before[t]
@@ -295,21 +428,33 @@ def test_postgres_attachment_exact_three_repeat_and_preserved_learning(video_dat
         )
     )
     assert _invoke(database, apply=True) == 0 and snapshot(database.engine) == after
+    assert "attached=0, skipped=13" in capsys.readouterr().out
     preserved_baseline(database)
 
 
 @pytest.mark.integration
-def test_postgres_conflict_never_overwrites_or_partially_attaches(video_database):
+@pytest.mark.parametrize("manual_url", ["https://example.test/hand-picked.mp4", None])
+def test_postgres_conflict_never_overwrites_or_partially_attaches(video_database, manual_url):
     database = video_database
+    manifest = videos.load_manifest()
+    legacy = videos.VideoManifest(videos=manifest.previous_videos[:3])
     with Session(database.engine) as db:
+        assert videos.attach_videos(db, legacy, database.owner, apply=True) == (3, 0)
+        target = manifest.videos[2]
         lesson = db.scalar(
             select(Lesson)
             .join(Module)
             .join(Course)
-            .where(Course.slug == "demo-web-development-foundations")
-            .order_by(Lesson.id)
+            .where(
+                Course.slug == target.course_slug,
+                Module.position == target.module_position,
+                Lesson.position == target.lesson_position,
+            )
         )
-        lesson.content += " Deliberate test-owned edit"
+        if manual_url:
+            lesson.video_url = manual_url
+        else:
+            lesson.content += " Deliberate test-owned edit"
         db.commit()
     before = snapshot(database.engine)
     assert _invoke(database, apply=True) == 1
