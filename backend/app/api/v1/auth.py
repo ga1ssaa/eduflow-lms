@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.auth import service
 from app.auth.dependencies import authentication_required, require_csrf
+from app.auth.limits import limit_login, limit_registration
 from app.auth.schemas import LoginRequest, RegisterRequest, TokenResponse, UserRead
 from app.core.config import Settings, get_settings
 from app.db.session import get_db
@@ -46,7 +47,12 @@ def token_response(
     return TokenResponse(access_token=access, expires_in=settings.access_token_minutes * 60)
 
 
-@router.post("/register", response_model=UserRead, status_code=201)
+@router.post(
+    "/register",
+    response_model=UserRead,
+    status_code=201,
+    dependencies=[Depends(limit_registration)],
+)
 def register(payload: RegisterRequest, db: Db) -> UserRead:
     try:
         user = service.register_user(db, payload)
@@ -55,7 +61,7 @@ def register(payload: RegisterRequest, db: Db) -> UserRead:
     return UserRead.model_validate(user)
 
 
-@router.post("/login", response_model=TokenResponse)
+@router.post("/login", response_model=TokenResponse, dependencies=[Depends(limit_login)])
 def login(payload: LoginRequest, response: Response, db: Db, settings: Config) -> TokenResponse:
     try:
         access, refresh = service.login(db, payload, settings)

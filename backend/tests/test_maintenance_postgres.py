@@ -16,7 +16,7 @@ from uuid import UUID, uuid4
 import pytest
 from alembic.config import Config
 from sqlalchemy import create_engine, event, select, text
-from sqlalchemy.engine import Engine
+from sqlalchemy.engine import Engine, make_url
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import NullPool
@@ -131,9 +131,12 @@ def database(monkeypatch):
         command.upgrade(config, "head")
         with engine.connect() as connection:
             verify_server(connection, url, directory)
+        # Exercise production settings validation while the test-only adapter
+        # directs actual connections to the verified disposable local server.
+        configured_url = url.update_query_dict({"sslmode": "verify-full"})
         settings = Settings(
             _env_file=None,
-            database_url=url.render_as_string(hide_password=False),
+            database_url=configured_url.render_as_string(hide_password=False),
             jwt_secret=secrets.token_urlsafe(48),
             environment="production",
             refresh_cookie_secure=True,
@@ -142,10 +145,9 @@ def database(monkeypatch):
         )
 
         def adapter(actual_settings, expected_host, expected_database):
-            target = local_target(str(actual_settings.database_url))
-            assert target == url
+            assert make_url(str(actual_settings.database_url)) == configured_url
             assert expected_host == url.host and expected_database == url.database
-            return target
+            return url
 
         for module in (importer, provisioner):
             monkeypatch.setattr(module, "_guard_target", adapter)

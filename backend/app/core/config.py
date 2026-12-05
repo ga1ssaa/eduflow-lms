@@ -4,6 +4,7 @@ from urllib.parse import urlsplit
 
 from pydantic import Field, PostgresDsn, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+from sqlalchemy.engine import make_url
 
 
 class Settings(BaseSettings):
@@ -66,6 +67,20 @@ class Settings(BaseSettings):
             raise ValueError("Production requires HTTPS origins")
         if self.refresh_cookie_samesite == "none" and not self.refresh_cookie_secure:
             raise ValueError("SameSite=None requires REFRESH_COOKIE_SECURE=true")
+        return self
+
+    @model_validator(mode="after")
+    def validate_database_tls(self) -> "Settings":
+        if self.environment != "production":
+            return self
+        # Validate settings shared by the API, Alembic and maintenance commands.
+        # Repeated TLS mode values become tuples and are ambiguous.
+        query = make_url(str(self.database_url)).query
+        if any(isinstance(query.get(key), tuple) for key in ("sslmode", "channel_binding")) or not (
+            query.get("sslmode") == "verify-full"
+            or (query.get("sslmode") == "require" and query.get("channel_binding") == "require")
+        ):
+            raise ValueError("Production database requires verified TLS parameters")
         return self
 
     @field_validator("database_url", mode="before")
