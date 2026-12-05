@@ -126,9 +126,9 @@ test('REAL API new enrollment becomes Start, Continue and Review and survives re
 // Public media/attribution from the checked-in demo manifest. Playback is
 // intentionally aborted: these are fail-closed UI cases, not media availability proof.
 const media =
-  'https://upload.wikimedia.org/wikipedia/commons/6/6f/Pythonlectureseverance1.3.webm';
+  'https://upload.wikimedia.org/wikipedia/commons/transcoded/0/07/Git_Foundations_-_Commit.webm/Git_Foundations_-_Commit.webm.480p.vp9.webm';
 const attribution =
-  'Source: https://commons.wikimedia.org/wiki/File:Pythonlectureseverance1.3.webm\nAuthor: Charles Severance (University of Michigan)\nLicense: CC BY 3.0 — https://creativecommons.org/licenses/by/3.0/';
+  'Source: https://commons.wikimedia.org/wiki/File:Git_Foundations_-_Commit.webm\nAuthor: GitHub\nLicense: CC BY 3.0 — https://creativecommons.org/licenses/by/3.0/';
 
 test('ISOLATED UI video failure preserves native controls, readable attribution and independent completion at all widths', async ({
   page,
@@ -174,11 +174,9 @@ test('ISOLATED UI video failure preserves native controls, readable attribution 
   await expect(source).toHaveAttribute('rel', 'noopener noreferrer');
   const text = page.locator('.lesson-text');
   await expect(text).toContainText(
-    'Source: https://commons.wikimedia.org/wiki/File:Pythonlectureseverance1.3.webm',
+    'Source: https://commons.wikimedia.org/wiki/File:Git_Foundations_-_Commit.webm',
   );
-  await expect(text).toContainText(
-    'Charles Severance (University of Michigan)',
-  );
+  await expect(text).toContainText('Author: GitHub');
   await expect(text).toContainText('CC BY 3.0');
   for (const width of [320, 375, 768, 1024, 1440]) {
     await page.setViewportSize({ width, height: 1000 });
@@ -212,6 +210,72 @@ test('ISOLATED UI video failure preserves native controls, readable attribution 
   expect(ui.unexpected).toEqual([]);
 });
 
+test('ISOLATED UI loads the YouTube frame immediately and keeps lesson content available when blocked', async ({
+  page,
+}) => {
+  const ui = await installWorkspaceFixtures(page, 'student');
+  const lesson = ui.courses[0].modules[0].lessons[1];
+  const watch = 'https://www.youtube.com/watch?v=yf95LLCbmLs';
+  const embed = 'https://www.youtube-nocookie.com/embed/yf95LLCbmLs';
+  lesson.video_url = watch;
+  const content = lesson.content;
+  const requests: string[] = [];
+  await page.route(/youtube(?:-nocookie)?\.com/, (route) => {
+    requests.push(route.request().url());
+    return route.abort('failed');
+  });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto(`/learn/${fixtureCourseId}?lesson=${lesson.id}`);
+  const iframe = page.locator('iframe');
+  await expect(iframe).toHaveAttribute('src', embed);
+  await expect(iframe).toHaveAttribute(
+    'title',
+    `YouTube video: ${lesson.title}`,
+  );
+  await expect.poll(() => requests).toEqual([embed]);
+  await expect(iframe).toHaveAttribute('allowfullscreen', '');
+  expect(await iframe.getAttribute('allow')).not.toContain('autoplay');
+  await expect(page.locator('iframe + p')).toHaveText(
+    'YouTube receives connection data when this player loads.',
+  );
+  await expect(
+    page.locator('.lesson-video button, .lesson-video a'),
+  ).toHaveCount(0);
+  for (const width of [320, 375, 393, 430, 768, 1440]) {
+    await page.setViewportSize({ width, height: 1000 });
+    for (const theme of ['light', 'dark']) {
+      await chooseTheme(page, theme);
+      await iframe.scrollIntoViewIfNeeded();
+      // Rounded cross-origin frames can drop input in Chrome Device Mode.
+      await expect(iframe).toHaveCSS(
+        'border-radius',
+        width <= 800 ? '0px' : '8px',
+      );
+      const box = await iframe.boundingBox();
+      expect(box).not.toBeNull();
+      expect(box!.width).toBeGreaterThanOrEqual(200);
+      expect(box!.height).toBeGreaterThanOrEqual(200);
+      expect(box!.x).toBeGreaterThanOrEqual(0);
+      expect(box!.x + box!.width).toBeLessThanOrEqual(width);
+      expect(
+        await iframe.evaluate((frame) => {
+          const { left, top, width, height } = frame.getBoundingClientRect();
+          return (
+            document.elementFromPoint(left + width / 2, top + height / 2) ===
+            frame
+          );
+        }),
+        `${width}/${theme}: the iframe can receive input at its center`,
+      ).toBe(true);
+    }
+  }
+  await expect(page.locator('.lesson-text')).toHaveText(content);
+  await expect(
+    page.getByRole('button', { name: 'Mark as complete' }),
+  ).toBeEnabled();
+  expect(ui.unexpected).toEqual([]);
+});
+
 test('ISOLATED UI missing and unsafe video URLs never create media or executable links', async ({
   page,
 }) => {
@@ -222,6 +286,7 @@ test('ISOLATED UI missing and unsafe video URLs never create media or executable
     'javascript:alert(1)',
     'data:text/html,unsafe',
     'https://user:password@example.test/video.webm',
+    'https://www.youtube-nocookie.com/embed/yf95LLCbmLs',
   ]) {
     lesson.video_url = url;
     await page.goto(`/learn/${fixtureCourseId}?lesson=${lesson.id}`);
@@ -229,6 +294,7 @@ test('ISOLATED UI missing and unsafe video URLs never create media or executable
       page.getByRole('heading', { name: lesson.title, exact: true }),
     ).toBeVisible();
     await expect(page.locator('video')).toHaveCount(0);
+    await expect(page.locator('iframe')).toHaveCount(0);
     await expect(
       page.getByRole('link', { name: /^Open lesson video/ }),
     ).toHaveCount(0);

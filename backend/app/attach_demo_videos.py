@@ -4,6 +4,8 @@ import argparse
 import os
 import re
 import sys
+from collections import defaultdict
+from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import urlsplit
 from uuid import UUID
@@ -16,6 +18,7 @@ from sqlalchemy.orm import Session, selectinload
 from app import seed_demo_courses as seed
 from app.core.config import Settings, get_settings
 from app.courses.models import Course, Module
+from app.courses.video import NATIVE_VIDEO_HOSTS, YOUTUBE_WATCH_PREFIX, YouTubeId
 from app.import_demo_courses import _ROUTING_ENV, CONFIRMATION, ImportRefused, _check_schema
 from app.import_demo_courses import _guard_target as guard_production_target
 
@@ -26,12 +29,13 @@ class VideoAttachment(BaseModel):
     module_position: int = Field(ge=1, le=3)
     lesson_position: int = Field(ge=1, le=3)
     title: str = Field(min_length=1, max_length=300)
-    video_url: str
+    video_url: str | None = None
+    youtube_id: YouTubeId | None = None
     source_url: str
     author: str = Field(min_length=1, max_length=300)
     author_url: str | None = None
-    license: str = Field(min_length=1, max_length=100)
-    license_url: str
+    license: str | None = Field(default=None, min_length=1, max_length=100)
+    license_url: str | None = None
     note: str | None = Field(default=None, min_length=1, max_length=500)
 
     @field_validator("title", "author", "license", "note")
@@ -52,35 +56,67 @@ class VideoAttachment(BaseModel):
         if (
             parsed.scheme != "https"
             or not parsed.hostname
-            or parsed.username
-            or parsed.password
-            or parsed.fragment
-            or any(character.isspace() or ord(character) < 32 for character in value)
+            or parsed.username is not None
+            or parsed.password is not None
+            or "#" in value
+            or any(
+                character.isspace() or ord(character) < 32 or character in "\\<>"
+                for character in value
+            )
         ):
             raise ValueError("Attribution URLs must be credential-free HTTPS URLs")
         return value
 
     @model_validator(mode="after")
-    def direct_video(self) -> "VideoAttachment":
+    def check_provider(self) -> "VideoAttachment":
+        if self.youtube_id is not None:
+            if (
+                self.source_url != YOUTUBE_WATCH_PREFIX + self.youtube_id
+                or self.video_url is not None
+                or self.license is not None
+                or self.license_url is not None
+            ):
+                raise ValueError(
+                    "YouTube entries require a matching watch URL and embed attribution"
+                )
+            return self
+        if self.video_url is None or self.license is None or self.license_url is None:
+            raise ValueError("Native videos require a media URL and license attribution")
         parsed = urlsplit(self.video_url)
         if (
-            parsed.hostname != "upload.wikimedia.org"
+            parsed.netloc not in NATIVE_VIDEO_HOSTS
             or not parsed.path.lower().endswith((".webm", ".mp4", ".ogv"))
-            or parsed.query
+            or "?" in self.video_url
         ):
-            raise ValueError("Only reviewed direct Wikimedia Commons video files are supported")
+            raise ValueError(
+                "Only reviewed direct Wikimedia Commons and FOSDEM videos are supported"
+            )
         return self
+
+    @property
+    def target(self) -> tuple[str, int, int]:
+        return self.course_slug, self.module_position, self.lesson_position
+
+    @property
+    def stored_url(self) -> str:
+        return self.video_url or self.source_url
 
 
 class VideoManifest(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    videos: list[VideoAttachment] = Field(min_length=3, max_length=5)
+    videos: list[VideoAttachment] = Field(min_length=3, max_length=13)
+    previous_videos: list[VideoAttachment] = Field(default_factory=list, max_length=13)
 
     @model_validator(mode="after")
     def unique_targets(self) -> "VideoManifest":
-        keys = [(v.course_slug, v.module_position, v.lesson_position) for v in self.videos]
+        keys = [video.target for video in self.videos]
         if len(set(keys)) != len(keys):
             raise ValueError("Each demo lesson can have only one reviewed video")
+        previous = [(video.target, video.stored_url) for video in self.previous_videos]
+        if len(set(previous)) != len(previous) or not {target for target, _ in previous}.issubset(
+            keys
+        ):
+            raise ValueError("Previous attachments must be distinct and match current demo targets")
         return self
 
 
@@ -93,24 +129,47 @@ def load_manifest() -> VideoManifest:
 def attributed_content(original: str, video: VideoAttachment) -> str:
     author = video.author + (f" ({video.author_url})" if video.author_url else "")
     note = f"Note: {video.note}\n" if video.note else ""
-    return (
+    attribution = (
         f"{original}\n\nVideo attribution:\nTitle: {video.title}\n"
         f"Source: {video.source_url}\nAuthor: {author}\n"
-        f"License: {video.license} ({video.license_url})\n"
-        f"{note}"
+    )
+    if video.youtube_id:
+        return (
+            f"{attribution}Playback: Official YouTube player under YouTube’s Terms of Service "
+            f"(https://www.youtube.com/t/terms).\n{note}"
+        ).rstrip()
+    return (
+        f"{attribution}License: {video.license} ({video.license_url})\n{note}"
         "Changes: video unmodified; linked as supplementary lesson material."
     )
 
 
-def _canonical_fingerprint(course: Course, approved: dict[UUID, tuple[str, str, str]]) -> tuple:
+@dataclass(frozen=True)
+class Attachment:
+    original: str
+    current: tuple[str, str]
+    previous: tuple[tuple[str, str], ...]
+
+    @classmethod
+    def for_lesson(
+        cls, original: str, current: VideoAttachment, previous: list[VideoAttachment]
+    ) -> "Attachment":
+        return cls(
+            original,
+            (attributed_content(original, current), current.stored_url),
+            tuple((attributed_content(original, video), video.stored_url) for video in previous),
+        )
+
+
+def _canonical_fingerprint(course: Course, approved: dict[UUID, Attachment]) -> tuple:
     fingerprint = seed._fingerprint(course)
     modules = []
     for module in fingerprint[-1]:
         lessons = []
         for lesson in module[-1]:
             permitted = approved.get(lesson[0])
-            if permitted and (lesson[3], lesson[4]) == (permitted[1], permitted[2]):
-                lesson = (*lesson[:3], permitted[0], None, lesson[5])
+            if permitted and (lesson[3], lesson[4]) in (permitted.current, *permitted.previous):
+                lesson = (*lesson[:3], permitted.original, None, lesson[5])
             lessons.append(lesson)
         modules.append((*module[:-1], tuple(lessons)))
     return (*fingerprint[:-1], tuple(modules))
@@ -124,17 +183,16 @@ def attach_videos(
     originals = {
         spec.slug: seed.build_course(spec, instructor_id) for spec in seed.load_manifest().courses
     }
+    previous: dict[tuple[str, int, int], list[VideoAttachment]] = defaultdict(list)
+    for video in manifest.previous_videos:
+        previous[video.target].append(video)
     approved = {}
     for video in manifest.videos:
         course = originals.get(video.course_slug)
         if course is None or video.module_position > len(course.modules):
             raise seed.SeedConflict("Video target does not identify an original demo lesson")
         lesson = course.modules[video.module_position - 1].lessons[video.lesson_position - 1]
-        approved[lesson.id] = (
-            lesson.content,
-            attributed_content(lesson.content, video),
-            video.video_url,
-        )
+        approved[lesson.id] = Attachment.for_lesson(lesson.content, video, previous[video.target])
     expected = [originals[slug] for slug in sorted({v.course_slug for v in manifest.videos})]
     seed._instructor(db, instructor_id, lock=apply)
     query = (
@@ -165,14 +223,14 @@ def attach_videos(
             for lesson in module.lessons:
                 permitted = approved.get(lesson.id)
                 if permitted:
-                    if (lesson.content, lesson.video_url) == (permitted[1], permitted[2]):
+                    if (lesson.content, lesson.video_url) == permitted.current:
                         skipped += 1
                     else:
                         changes.append((lesson, permitted))
     # No assignments, flushes, or service commits occur until the complete preflight succeeds.
     if apply and changes:
         for lesson, permitted in changes:
-            lesson.content, lesson.video_url = permitted[1], permitted[2]
+            lesson.content, lesson.video_url = permitted.current
         db.flush()
     return len(changes), skipped
 

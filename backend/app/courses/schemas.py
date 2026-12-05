@@ -6,11 +6,12 @@ from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
-    HttpUrl,
     StringConstraints,
     field_validator,
     model_validator,
 )
+
+from app.courses.video import LessonVideoUrl
 
 Level = Literal["beginner", "intermediate", "advanced"]
 Status = Literal["draft", "published"]
@@ -70,13 +71,13 @@ class ModuleUpdate(RequestModel):
 class LessonCreate(RequestModel):
     title: Title
     content: Content = ""
-    video_url: HttpUrl | None = Field(default=None, max_length=2048)
+    video_url: LessonVideoUrl | None = Field(default=None, max_length=2048)
 
 
 class LessonUpdate(RequestModel):
     title: Title | None = None
     content: Content | None = None
-    video_url: HttpUrl | None = Field(default=None, max_length=2048)
+    video_url: LessonVideoUrl | None = Field(default=None, max_length=2048)
 
 
 class OrderUpdate(RequestModel):

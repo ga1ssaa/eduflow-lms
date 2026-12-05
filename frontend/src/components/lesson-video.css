@@ -5,7 +5,8 @@
   min-width: 0;
 }
 
-.lesson-video video {
+.lesson-video video,
+.lesson-video iframe {
   display: block;
   width: 100%;
   max-width: 100%;
@@ -15,7 +16,20 @@
   border-radius: 8px;
 }
 
-.lesson-video video:focus-visible {
+.lesson-video iframe {
+  border: 0;
+  min-height: 200px;
+}
+
+@media (max-width: 800px) {
+  .lesson-video iframe {
+    /* Rounded iframe clipping can swallow Play input in Chrome Device Mode. */
+    border-radius: 0;
+  }
+}
+
+.lesson-video video:focus-visible,
+.lesson-video iframe:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 3px;
 }
