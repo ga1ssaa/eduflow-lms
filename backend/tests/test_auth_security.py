@@ -127,7 +127,7 @@ def test_jwt_secret_rejects_weak_values(secret):
 
 def test_production_cookie_and_origin_guards(security_settings):
     values = {
-        "database_url": security_settings.database_url,
+        "database_url": f"{security_settings.database_url}?sslmode=verify-full",
         "jwt_secret": security_settings.jwt_secret,
         "environment": "production",
         "cors_origins": ["https://learn.example.com"],
